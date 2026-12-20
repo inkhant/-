@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ကကျွတ်ကကျွတ်ဝါး</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>*{font-family:'Noto Sans Myanmar',sans-serif;}</style>
+</head>
+<body class="bg-[#faf8f4] text-stone-800 min-h-screen flex flex-col">
+  <div id="toast" class="hidden fixed top-4 left-4 right-4 z-50 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white shadow-lg"></div>
+
+  <header class="bg-gradient-to-r from-emerald-800 to-teal-800 text-white px-4 py-3.5 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <button id="backBtn" type="button" onclick="goHome()" class="hidden px-2 py-1 rounded bg-white/15 text-xs">←</button>
+      <div>
+        <h1 class="text-base font-bold leading-snug">ကကျွတ်ကကျွတ်ဝါး</h1>
+        <p class="text-[11px] text-emerald-100">မမို့မို့အောင်ရဲ့ ကကျွတ်ကကျွတ်ဝါး</p>
+      </div>
+    </div>
+    <span id="syncPill" class="text-[10px] px-2 py-0.5 rounded-full bg-white/15">Connecting...</span>
+  </header>
+
+  <main id="customerAppView" class="flex-1 p-4 space-y-4">
+    <div id="homeScreen" class="space-y-3">
+      <p class="text-xs font-bold text-stone-600">အမျိုးအစား ရွေးချယ်၍ အော်ဒါတင်ပါ</p>
+      <div id="productsList" class="space-y-3"></div>
+    </div>
+
+    <div id="formScreen" class="hidden space-y-3">
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img id="selectedProdImg" class="hidden w-12 h-12 rounded-xl object-cover border shrink-0" />
+          <h2 id="selectedProdTitle" class="text-sm font-bold text-emerald-950 truncate"></h2>
+        </div>
+        <button type="button" onclick="goHome()" class="text-xs text-emerald-700 bg-white px-2.5 py-1 rounded-lg border shrink-0">ပြောင်းရန်</button>
+      </div>
+      <form id="orderForm" onsubmit="openPay(event)" class="space-y-2.5">
+        <input id="cName" required placeholder="နာမည်" class="w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm" />
+        <input id="cPhone" required placeholder="ဖုန်းနံပါတ်" class="w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm" />
+        <input id="cQty" type="number" min="1" value="1" required oninput="calcTotal()" class="w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm font-bold text-emerald-800" />
+        <textarea id="cAddr" rows="2" required placeholder="လိပ်စာ" class="w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm"></textarea>
+        <div class="bg-stone-900 text-white rounded-2xl p-3.5 flex justify-between items-center">
+          <span class="text-xs text-stone-300">စုစုပေါင်း</span>
+          <span id="cTotal" class="text-base font-extrabold text-amber-300">27,500 ကျပ်</span>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-sm">ငွေပေးချေမှုသို့ →</button>
+      </form>
+    </div>
+
+    <div id="payScreen" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3.5 border flex justify-between">
+        <span id="paySummary" class="text-xs font-bold"></span>
+        <span id="payAmount" class="text-sm font-extrabold text-emerald-700"></span>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="pickPay('KPay')" class="py-2.5 rounded-xl border-2 text-xs font-bold bg-blue-50 border-blue-500">KPay</button>
+        <button type="button" onclick="pickPay('Wave')" class="py-2.5 rounded-xl border-2 text-xs font-bold bg-white border-stone-200">WavePay</button>
+      </div>
+      <div class="bg-white rounded-2xl p-3 border text-center space-y-1.5">
+        <p id="qrLabel" class="text-xs font-bold text-blue-700">KPay QR</p>
+        <img id="qrImg" class="w-40 h-40 mx-auto object-contain rounded-lg bg-stone-50" />
+      </div>
+      <label class="block bg-white rounded-2xl p-3 border border-dashed border-emerald-400 text-center cursor-pointer">
+        <input type="file" accept="image/*" class="hidden" onchange="onReceipt(event)" />
+        <span class="text-xs font-bold text-emerald-800">ပြေစာပုံ ရွေးချယ်ပါ</span>
+        <img id="receiptImg" class="hidden max-h-36 mx-auto mt-2 rounded-lg object-contain" />
+      </label>
+      <button type="button" onclick="submitOrder()" class="w-full py-3 rounded-2xl bg-amber-600 text-white font-bold text-sm">Order Now</button>
+    </div>
+
+    <div id="ordersScreen" class="hidden space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold text-stone-700">ကျွန်ုပ်၏ အော်ဒါများ</h2>
+        <span id="ordersBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">0</span>
+      </div>
+      <div id="ordersList" class="space-y-2"></div>
+    </div>
+  </main>
+
+  <nav class="bg-white border-t px-4 py-2.5 flex justify-around text-xs font-bold">
+    <button type="button" onclick="goHome()" class="text-emerald-700">ပစ္စည်းများ</button>
+    <button type="button" onclick="showOrders()" class="text-stone-600 relative">
+      အော်ဒါအခြေအနေ
+      <span id="navBadge" class="hidden -top-1.5 -right-3 absolute px-1.5 rounded-full bg-emerald-600 text-white text-[10px]">0</span>
+    </button>
+  </nav>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import {
+      getFirestore, collection, doc, addDoc, onSnapshot, query, orderBy, serverTimestamp
+    } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDn2HobJdpYloskbm8YiMkPTFH5Igd2xt8",
+      authDomain: "mmk-ai-voice.firebaseapp.com",
+      projectId: "mmk-ai-voice",
+      storageBucket: "mmk-ai-voice.firebasestorage.app",
+      messagingSenderId: "952456865627",
+      appId: "1:952456865627:web:ee2dd99c0bf06c7f4c9c7e",
+      measurementId: "G-CWPD5VF4SK"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const DEFAULT_PRODUCTS = [
+      { id: 'classic', name: 'ကကျွတ်ကကျွတ်ဝါး', price: 27500, desc: 'ကြွပ်ရွပြီး အရသာရှိသော ကကျွတ်ကကျွတ်ဝါး', image: '' },
+      { id: 'spicy', name: 'ကကျွတ်ကကျွတ်ဝါး (စပ်)', price: 28500, desc: 'စပ်စပ်လေး ကြိုက်သူများအတွက်', image: '' }
+    ];
+
+    let products = [...DEFAULT_PRODUCTS];
+    let orders = [];
+    let qrData = { KPay: '', Wave: '' };
+    let curProd = products[0];
+    let payMethod = 'KPay';
+    let receiptData = '';
+
+    const fmt = n => Number(n || 0).toLocaleString('en-US') + ' ကျပ်';
+    const isValidOrder = o => o && String(o.product || '').trim() && String(o.name || '').trim() && String(o.phone || '').trim() && Number(o.qty) > 0;
+
+    function toast(m, c = 'bg-emerald-700') {
+      const e = document.getElementById('toast');
+      e.className = `fixed top-4 left-4 right-4 z-50 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white shadow-lg ${c}`;
+      e.textContent = m;
+      e.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => e.classList.add('hidden'), 2200);
+    }
+
+    function show(id) {
+      ['homeScreen', 'formScreen', 'payScreen', 'ordersScreen'].forEach(x => document.getElementById(x).classList.toggle('hidden', x !== id));
+      document.getElementById('backBtn').classList.toggle('hidden', id === 'homeScreen');
+    }
+
+    window.goHome = function() { renderProducts(); show('homeScreen'); syncBadges(); };
+
+    function renderProducts() {
+      const list = products.length ? products : DEFAULT_PRODUCTS;
+      document.getElementById('productsList').innerHTML = list.map(p => `
+        <div class="bg-white rounded-2xl p-3.5 border flex items-center justify-between gap-3 shadow-sm">
+          <div class="flex items-center gap-3 min-w-0">
+            ${p.image ? `<img src="${p.image}" alt="${p.name}" class="w-16 h-16 rounded-xl object-cover border shrink-0" />` : ''}
+            <div class="min-w-0">
+              <h3 class="text-sm font-bold truncate">${p.name}</h3>
+              <p class="text-[11px] text-stone-500 line-clamp-2">${p.desc || ''}</p>
+              <p class="text-xs font-extrabold text-emerald-700 mt-1">${fmt(p.price)} / ဗူး</p>
+            </div>
+          </div>
+          <button type="button" onclick="startForm('${p.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold shrink-0">မှာမယ်</button>
+        </div>
+      `).join('');
+    }
+
+    window.startForm = function(id) {
+      curProd = products.find(p => p.id === id) || products[0] || DEFAULT_PRODUCTS[0];
+      document.getElementById('selectedProdTitle').textContent = curProd.name;
+      const img = document.getElementById('selectedProdImg');
+      if (curProd.image) { img.src = curProd.image; img.classList.remove('hidden'); }
+      else { img.classList.add('hidden'); }
+      calcTotal();
+      show('formScreen');
+    };
+
+    window.calcTotal = function() {
+      const q = Math.max(1, Number(document.getElementById('cQty').value || 1));
+      document.getElementById('cTotal').textContent = fmt(q * Number(curProd.price || 0));
+    };
+
+    window.pickPay = function(m) {
+      payMethod = m;
+      document.getElementById('qrLabel').textContent = m + ' QR';
+      document.getElementById('qrImg').src = qrData[m] || '';
+    };
+
+    window.openPay = function(e) {
+      e.preventDefault();
+      const q = Math.max(1, Number(document.getElementById('cQty').value || 1));
+      document.getElementById('paySummary').textContent = `${curProd.name} (${q} ဗူး)`;
+      document.getElementById('payAmount').textContent = fmt(q * Number(curProd.price || 0));
+      pickPay(payMethod);
+      show('payScreen');
+    };
+
+    window.onReceipt = function(e) {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        receiptData = r.result;
+        const i = document.getElementById('receiptImg');
+        i.src = receiptData;
+        i.classList.remove('hidden');
+      };
+      r.readAsDataURL(f);
+    };
+
+    window.submitOrder = async function() {
+      if (!receiptData) { toast('ပြေစာပုံ ထည့်ပေးပါ', 'bg-rose-600'); return; }
+      const q = Math.max(1, Number(document.getElementById('cQty').value || 1));
+      const payload = {
+        code: 'ORD-' + String(Date.now()).slice(-6),
+        product: curProd.name,
+        name: document.getElementById('cName').value.trim(),
+        phone: document.getElementById('cPhone').value.trim(),
+        address: document.getElementById('cAddr').value.trim(),
+        qty: q,
+        total: q * Number(curProd.price || 0),
+        payment: payMethod,
+        receipt: receiptData,
+        status: 'Pending',
+        createdAt: serverTimestamp()
+      };
+      try {
+        await addDoc(collection(db, 'orders'), payload);
+        receiptData = '';
+        document.getElementById('receiptImg').classList.add('hidden');
+        document.getElementById('orderForm').reset();
+        toast('အော်ဒါတင်ပြီးပါပြီ');
+        window.showOrders();
+      } catch {
+        toast('Firebase သို့ ပို့မရပါ', 'bg-rose-600');
+      }
+    };
+
+    function syncBadges() {
+      const n = orders.length;
+      ['ordersBadge', 'navBadge'].forEach(id => {
+        const el = document.getElementById(id);
+        el.textContent = n;
+        el.classList.toggle('hidden', n === 0);
+      });
+    }
+
+    window.showOrders = function() {
+      show('ordersScreen');
+      syncBadges();
+      document.getElementById('ordersList').innerHTML = orders.length
+        ? orders.map(o => `
+            <div class="bg-white rounded-2xl

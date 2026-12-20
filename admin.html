@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ကကျွတ်ကကျွတ်ဝါး Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>*{font-family:'Noto Sans Myanmar',sans-serif;}</style>
+</head>
+<body class="bg-[#f4f5f7] text-stone-800 min-h-screen flex flex-col">
+  <div id="toast" class="hidden fixed top-4 left-4 right-4 z-50 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white shadow-lg"></div>
+
+  <header class="bg-stone-900 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-30">
+    <div>
+      <h1 class="text-sm font-bold">ကကျွတ်ကကျွတ်ဝါး Admin</h1>
+      <p id="syncSub" class="text-[10px] text-stone-400">Firebase Connecting...</p>
+    </div>
+    <span id="pendingPill" class="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold">0 Pending</span>
+  </header>
+
+  <main id="adminAppView" class="flex-1 p-4 space-y-4">
+    <section class="bg-white rounded-2xl p-4 border border-stone-200 space-y-3 shadow-sm">
+      <h2 class="text-xs font-bold text-stone-800">Product အသစ်ထည့်ရန် (ပုံထည့်လို့ရသည်)</h2>
+      <form id="addProductForm" onsubmit="addProduct(event)" class="space-y-2.5">
+        <input id="pName" required placeholder="အမျိုးအစားအမည်" class="w-full px-3 py-2 rounded-xl border text-xs bg-stone-50" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="pPrice" type="number" min="1" required placeholder="၁ ဗူးဈေးနှုန်း (ကျပ်)" class="w-full px-3 py-2 rounded-xl border text-xs bg-stone-50" />
+          <input id="pDesc" placeholder="အညွှန်း (optional)" class="w-full px-3 py-2 rounded-xl border text-xs bg-stone-50" />
+        </div>
+        <label class="block border border-dashed border-emerald-400 bg-emerald-50/50 rounded-xl p-3 text-center cursor-pointer">
+          <input id="pImageInput" type="file" accept="image/*" class="hidden" onchange="onProductImagePick(event)" />
+          <span id="pImageLabel" class="text-xs font-bold text-emerald-800">Gallery မှ ဘယ်ပုံမဆို ရွေးချယ်ပါ</span>
+          <img id="pImagePreview" class="hidden w-28 h-28 mx-auto mt-2 rounded-xl object-cover border bg-white" />
+        </label>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">Product သိမ်းမယ်</button>
+      </form>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-xs font-bold text-stone-700">ထည့်သွင်းထားသော Product များ</h2>
+      <div id="adminProductsList" class="space-y-2"></div>
+    </section>
+
+    <section class="bg-white rounded-2xl p-4 border border-stone-200 space-y-3 shadow-sm">
+      <h2 class="text-xs font-bold text-stone-800">QR ပုံများ ထည့်သွင်း/ပြင်ဆင်ရန်</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="border border-dashed border-blue-300 bg-blue-50/50 rounded-xl p-3 text-center cursor-pointer">
+          <input type="file" accept="image/*" class="hidden" onchange="saveQr('KPay',event)" />
+          <p class="text-[11px] font-bold text-blue-800">KPay QR</p>
+          <img id="qrKPay" class="w-24 h-24 mx-auto mt-1 object-contain rounded bg-white hidden" />
+        </label>
+        <label class="border border-dashed border-amber-300 bg-amber-50/50 rounded-xl p-3 text-center cursor-pointer">
+          <input type="file" accept="image/*" class="hidden" onchange="saveQr('Wave',event)" />
+          <p class="text-[11px] font-bold text-amber-800">WavePay QR</p>
+          <img id="qrWave" class="w-24 h-24 mx-auto mt-1 object-contain rounded bg-white hidden" />
+        </label>
+      </div>
+    </section>
+
+    <section class="space-y-2.5">
+      <h2 class="text-xs font-bold text-stone-700">လက်ခံရရှိသော အော်ဒါများ</h2>
+      <div id="adminOrders" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import {
+      getFirestore, collection, doc, addDoc, deleteDoc, updateDoc, setDoc,
+      onSnapshot, query, orderBy, serverTimestamp
+    } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDn2HobJdpYloskbm8YiMkPTFH5Igd2xt8",
+      authDomain: "mmk-ai-voice.firebaseapp.com",
+      projectId: "mmk-ai-voice",
+      storageBucket: "mmk-ai-voice.firebasestorage.app",
+      messagingSenderId: "952456865627",
+      appId: "1:952456865627:web:ee2dd99c0bf06c7f4c9c7e",
+      measurementId: "G-CWPD5VF4SK"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let products = [];
+    let orders = [];
+    let draftProductImage = '';
+
+    const fmt = n => Number(n || 0).toLocaleString('en-US') + ' ကျပ်';
+    const isValidOrder = o => o && String(o.product || '').trim() && String(o.name || '').trim() && String(o.phone || '').trim() && Number(o.qty) > 0;
+
+    function toast(m, c = 'bg-emerald-700') {
+      const e = document.getElementById('toast');
+      e.className = `fixed top-4 left-4 right-4 z-50 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white shadow-lg ${c}`;
+      e.textContent = m;
+      e.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => e.classList.add('hidden'), 2200);
+    }
+
+    function compressImageFile(file, maxW = 700, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const scale = Math.min(1, maxW / (img.width || maxW));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.onProductImagePick = async function(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      draftProductImage = await compressImageFile(file, 700
